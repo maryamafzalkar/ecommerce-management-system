@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
-
+using Ecommerce.Api.Services.Interfaces;
 
 namespace Ecommerce.Api.Controllers;
 
@@ -14,52 +14,28 @@ namespace Ecommerce.Api.Controllers;
 
 public class ProductsController : ControllerBase
 {
-    private readonly EcommerceDbContext _context;
+   private readonly EcommerceDbContext _context;
+private readonly IProductService _productService;
 
-    public ProductsController(EcommerceDbContext context)
-    {
-        _context = context;
-    }
-
-
-
- [HttpGet]
- [AllowAnonymous]
-public async Task<ActionResult<IEnumerable<Product>>> GetProducts(
-    string? search,string? sort)
-    
+public ProductsController(
+    EcommerceDbContext context,
+    IProductService productService)
 {
-    var query = _context.Products
-    .Include(p => p.Category)
-    .AsQueryable();
-
-    if (!string.IsNullOrWhiteSpace(search))
-    {
-        query = query.Where(p =>
-            p.Name.Contains(search) ||    
-            p.Description.Contains(search) ||
-           p.Category != null && p.Category.Name.Contains(search));
-    }
-    if(sort=="price_asc")
-    {
-        query=query.OrderBy(p=>p.Price);
-    }
-    else if(sort=="price_desc")
-    {
-        query=query.OrderByDescending(p=>p.Price);
-    }
-    else if(sort=="name_asc")
-    {
-        query=query.OrderBy(p=>p.Name);
-    }
-    else if(sort=="name_desc")
-    {
-        query=query.OrderByDescending(p=>p.Name);
-    }
-
-    return await query.ToListAsync();
+    _context = context;
+    _productService = productService;
 }
 
+
+[HttpGet]
+[AllowAnonymous]
+public async Task<ActionResult<IEnumerable<Product>>> GetProducts(
+    string? search,
+    string? sort)
+{
+    var products = await _productService.GetProductsAsync(search, sort);
+
+    return Ok(products);
+}
  [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<Product>> CreateProduct(Product product)

@@ -9,6 +9,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using Ecommerce.Api.Services;
+using Ecommerce.Api.Services.Interfaces;
+
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -57,6 +60,8 @@ builder.Services
 // =====================================
 
 builder.Services.AddControllers();
+
+builder.Services.AddScoped<IProductService, ProductService>();
 
 // =====================================
 // 4. CORS
@@ -223,6 +228,7 @@ using (var scope = app.Services.CreateScope())
         throw new InvalidOperationException(
             "Admin seed username is already used by a non-admin account.");
     }
+    
 }
 
 // =====================================
@@ -232,3 +238,5 @@ using (var scope = app.Services.CreateScope())
 // app.UseHttpsRedirection();
 
 app.Run();
+
+public partial class Program { }
