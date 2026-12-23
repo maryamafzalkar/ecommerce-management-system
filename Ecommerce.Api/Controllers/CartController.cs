@@ -1,9 +1,8 @@
-using Ecommerce.Api.Data;
+
+using Ecommerce.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Ecommerce.Api.Models;
-
+using System.Security.Claims;
 
 namespace Ecommerce.Api.Controllers;
 
@@ -11,55 +10,32 @@ namespace Ecommerce.Api.Controllers;
 [Route("api/[controller]")]
 [Authorize]
 public class CartController : ControllerBase
-
 {
-    private readonly EcommerceDbContext _context;
+    private readonly ICartService _cartService;
 
-    public CartController(EcommerceDbContext context)
+    public CartController(ICartService cartService)
     {
-        _context = context;
+        _cartService = cartService;
     }
 
     [HttpGet]
-public async Task<IActionResult> GetCart()
-{
-    var userIdClaim = User.FindFirst(
-        System.Security.Claims.ClaimTypes.NameIdentifier
-    );
-
-    if (userIdClaim == null)
+    public async Task<IActionResult> GetCart()
     {
-        return Unauthorized();
-    }
+        var userIdValue = User.FindFirst(
+            ClaimTypes.NameIdentifier)?.Value;
 
-    var userId = int.Parse(userIdClaim.Value);
-
-    var customer = await _context.Customers
-        .FirstOrDefaultAsync(c => c.UserId == userId);
-
-    if (customer == null)
-    {
-        return NotFound("Customer profile not found.");
-    }
-
-    var cart = await _context.Carts
-        .FirstOrDefaultAsync(c => c.CustomerId == customer.Id);
-
-    if (cart == null)
-    {
-        cart = new Cart
+        if (!int.TryParse(userIdValue, out var userId))
         {
-            CustomerId = customer.Id
-        };
+            return Unauthorized();
+        }
 
-        _context.Carts.Add(cart);
-        await _context.SaveChangesAsync();
+        var cart = await _cartService.GetOrCreateCartAsync(userId);
+
+        if (cart == null)
+        {
+            return NotFound("Customer profile not found.");
+        }
+
+        return Ok(cart);
     }
-
-    return Ok(new
-    {
-        CartId = cart.Id,
-        CustomerId = customer.Id
-    });
-}
 }

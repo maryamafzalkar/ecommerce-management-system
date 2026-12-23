@@ -1,7 +1,7 @@
-using Ecommerce.Api.Data;
+
+using Ecommerce.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Api.Controllers;
 
@@ -10,42 +10,21 @@ namespace Ecommerce.Api.Controllers;
 [Authorize(Roles = "Admin")]
 public class AdminOrdersController : ControllerBase
 {
-    private readonly EcommerceDbContext _context;
+    private readonly IOrderService _orderService;
 
-    public AdminOrdersController(EcommerceDbContext context)
+    public AdminOrdersController(IOrderService orderService)
     {
-        _context = context;
+        _orderService = orderService;
     }
 
     [HttpGet]
     public async Task<IActionResult> GetOrders()
     {
-        var orders = await _context.Orders
-            .AsNoTracking()
-            .OrderByDescending(o => o.OrderDate)
-            .Select(o => new
-            {
-                o.Id,
-                o.CustomerId,
-                o.OrderDate,
-                o.TotalAmount,
-                o.Status,
-                Items = o.OrderItems.Select(item => new
-                {
-                    item.ProductId,
-                    ProductName = item.Product != null
-                        ? item.Product.Name
-                        : "Unknown Product",
-                    item.Quantity,
-                    item.UnitPrice
-                }).ToList()
-            })
-            .ToListAsync();
-
+        var orders = await _orderService.GetAllOrdersAsync();
         return Ok(orders);
     }
 
-        public class UpdateOrderStatusRequest
+    public class UpdateOrderStatusRequest
     {
         public string Status { get; set; } = "";
     }
@@ -55,35 +34,15 @@ public class AdminOrdersController : ControllerBase
         int id,
         UpdateOrderStatusRequest request)
     {
-        var order = await _context.Orders.FindAsync(id);
+        var result = await _orderService.UpdateOrderStatusAsync(
+            id,
+            request.Status);
 
-        if (order == null)
+        if (!result.IsSuccess)
         {
-            return NotFound("Order not found.");
+            return StatusCode(result.StatusCode, result.ErrorMessage);
         }
 
-        var nextStatus = order.Status switch
-        {
-            "Pending" => "Processing",
-            "Processing" => "Shipped",
-            "Shipped" => "Delivered",
-            _ => null
-        };
-
-        if (nextStatus == null || request.Status != nextStatus)
-        {
-            return BadRequest(
-                "Invalid order status transition."
-            );
-        }
-
-        order.Status = nextStatus;
-        await _context.SaveChangesAsync();
-
-        return Ok(new
-        {
-            order.Id,
-            order.Status
-        });
+        return Ok(result.Data);
     }
 }

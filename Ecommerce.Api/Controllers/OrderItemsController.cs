@@ -1,7 +1,8 @@
-using Ecommerce.Api.Data;
+
+using Ecommerce.Application.DTOs;
+using Ecommerce.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Api.Controllers;
 
@@ -10,20 +11,17 @@ namespace Ecommerce.Api.Controllers;
 [Authorize(Roles = "Admin")]
 public class OrderItemsController : ControllerBase
 {
-    private readonly EcommerceDbContext _context;
+    private readonly IOrderItemsService _orderItemsService;
 
-    public OrderItemsController(EcommerceDbContext context)
+    public OrderItemsController(IOrderItemsService orderItemsService)
     {
-        _context = context;
+        _orderItemsService = orderItemsService;
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetOrderItems()
+    public async Task<ActionResult<IEnumerable<OrderItemAdminDto>>> GetOrderItems()
     {
-        var items = await _context.OrderItems
-            .Include(oi => oi.Product) //mokhafafe order item
-            .ToListAsync();
-
+        var items = await _orderItemsService.GetOrderItemsAsync();
         return Ok(items);
     }
 }

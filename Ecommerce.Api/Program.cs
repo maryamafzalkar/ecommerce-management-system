@@ -1,16 +1,17 @@
 
-using Ecommerce.Api.Data;
 using Ecommerce.Api.Settings;
-using Ecommerce.Api.Models;
-
+using JwtSettings = Ecommerce.Application.Settings.JwtSettings;
+using Ecommerce.Application.Settings;
+using Ecommerce.Infrastructure.Data;
+using Ecommerce.Domain.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
-using Ecommerce.Api.Services;
-using Ecommerce.Api.Services.Interfaces;
+using Ecommerce.Application.Interfaces;
+using Ecommerce.Infrastructure.Services;
 
 
 
@@ -62,6 +63,14 @@ builder.Services
 builder.Services.AddControllers();
 
 builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ICartService, CartService>();
+builder.Services.AddScoped<ICartItemsService, CartItemsService>();
+builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IOrderItemsService, OrderItemsService>();
+
 
 // =====================================
 // 4. CORS
@@ -154,9 +163,9 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddDbContext<EcommerceDbContext>(options =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString(
-            "DefaultConnection")));
-
+        builder.Configuration.GetConnectionString("DefaultConnection"),
+        npgsqlOptions =>
+            npgsqlOptions.MigrationsAssembly("Ecommerce.Infrastructure")));
 // =====================================
 // 9. OPENAPI
 // =====================================

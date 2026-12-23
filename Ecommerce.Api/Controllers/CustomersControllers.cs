@@ -1,88 +1,67 @@
-using Ecommerce.Api.Data;
-using Ecommerce.Api.Models;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Authorization;
 
+using Ecommerce.Application.DTOs;
+using Ecommerce.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Ecommerce.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+[Authorize(Roles = "Admin")]
 public class CustomersController : ControllerBase
 {
-    private readonly EcommerceDbContext _context;
+    private readonly ICustomerService _customerService;
 
-    public CustomersController(EcommerceDbContext context)
+    public CustomersController(ICustomerService customerService)
     {
-        _context = context;
+        _customerService = customerService;
     }
-
-
 
     [HttpGet]
-   
-    public async Task<ActionResult<IEnumerable<Customer>>> GetCustomers()
+    public async Task<ActionResult<IEnumerable<CustomerDto>>> GetCustomers()
     {
-        return await _context.Customers
-        .Include(c => c.User)
-        .ToListAsync(); 
+        var customers = await _customerService.GetCustomersAsync();
+        return Ok(customers);
     }
-
-
 
     [HttpPost]
-    public async Task<ActionResult<Customer>> CreateCustomer(Customer customer)
+    public async Task<ActionResult<CustomerDto>> CreateCustomer(
+        CustomerDto customer)
     {
-        _context.Customers.Add(customer);
-        await _context.SaveChangesAsync();
-
-        return Ok(customer);
+        var created = await _customerService.CreateCustomerAsync(customer);
+        return Ok(created);
     }
 
-
-
     [HttpPut("{id}")]
-    public async Task<IActionResult> UpdateCustomer(int id, Customer customer)
+    public async Task<IActionResult> UpdateCustomer(
+        int id,
+        CustomerDto customer)
     {
         if (id != customer.Id)
         {
             return BadRequest();
         }
 
-        var existingCustomer = await _context.Customers.FindAsync(id);
+        var updated = await _customerService.UpdateCustomerAsync(id, customer);
 
-        if (existingCustomer == null)
+        if (updated == null)
         {
             return NotFound();
         }
 
-        existingCustomer.FirstName = customer.FirstName;
-        existingCustomer.LastName = customer.LastName;
-        existingCustomer.Email = customer.Email;
-        existingCustomer.Phone = customer.Phone;
-        existingCustomer.Address = customer.Address;
-
-        await _context.SaveChangesAsync();
-
-        return Ok(existingCustomer);
+        return Ok(updated);
     }
-
-    
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteCustomer(int id)
     {
-        var customer = await _context.Customers.FindAsync(id);
+        var deleted = await _customerService.DeleteCustomerAsync(id);
 
-        if (customer == null)
+        if (!deleted)
         {
             return NotFound();
         }
-
-        _context.Customers.Remove(customer);
-        await _context.SaveChangesAsync();
 
         return NoContent();
     }

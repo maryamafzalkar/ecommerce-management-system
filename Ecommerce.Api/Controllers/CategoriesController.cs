@@ -1,7 +1,8 @@
-using Ecommerce.Api.Data;
-using Ecommerce.Api.Models;
+
+using Ecommerce.Application.DTOs;
+using Ecommerce.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Ecommerce.Api.Controllers;
 
@@ -9,82 +10,73 @@ namespace Ecommerce.Api.Controllers;
 [Route("api/[controller]")]
 public class CategoriesController : ControllerBase
 {
-    private readonly EcommerceDbContext _context;
+    private readonly ICategoryService _categoryService;
 
-    public CategoriesController(EcommerceDbContext context)
+    public CategoriesController(ICategoryService categoryService)
     {
-        _context = context;
+        _categoryService = categoryService;
     }
 
-
-    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Category>>> GetCategories()
+    [AllowAnonymous]
+    public async Task<ActionResult<IEnumerable<CategoryDto>>> GetCategories()
     {
-        return await _context.Categories.ToListAsync();
+        var categories = await _categoryService.GetCategoriesAsync();
+        return Ok(categories);
     }
-
-
 
     [HttpPost]
-    [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
-    public async Task<ActionResult<Category>> CreateCategory(Category category)
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<CategoryDto>> CreateCategory(
+        CategoryDto category)
     {
-        _context.Categories.Add(category);
-        await _context.SaveChangesAsync();
+        var created = await _categoryService.CreateCategoryAsync(
+            category.Name);
 
-        return Ok(category);
+        return Ok(created);
     }
 
-
     [HttpPut("{id}")]
-    [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
-    public async Task<IActionResult> UpdateCategory(int id, Category category)
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> UpdateCategory(
+        int id,
+        CategoryDto category)
     {
         if (id != category.Id)
         {
             return BadRequest();
         }
 
-    var existingCategory = await _context.Categories.FindAsync(id);
+        var updated = await _categoryService.UpdateCategoryAsync(
+            id,
+            category.Name);
 
-    if (existingCategory == null)
-    {
-        return NotFound();
+        if (updated == null)
+        {
+            return NotFound();
+        }
+
+        return Ok(updated);
     }
 
-    existingCategory.Name = category.Name;
-
-    await _context.SaveChangesAsync();
-
-    return Ok(existingCategory);
-}
-
-
-[HttpDelete("{id}")]
-[Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
-public async Task<IActionResult> DeleteCategory(int id)
-{
-    var category = await _context.Categories.FindAsync(id);
-
-    if (category == null)
+    [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> DeleteCategory(int id)
     {
-        return NotFound("Category not found.");
+        try
+        {
+            var deleted = await _categoryService.DeleteCategoryAsync(id);
+
+            if (!deleted)
+            {
+                return NotFound("Category not found.");
+            }
+
+            return NoContent();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(exception.Message);
+        }
     }
-
-    var hasProducts = await _context.Products
-        .AnyAsync(product => product.CategoryId == id);
-
-    if (hasProducts)
-    {
-        return Conflict(
-            "This category cannot be deleted because it contains products."
-        );
-    }
-
-    _context.Categories.Remove(category);
-    await _context.SaveChangesAsync();
-
-    return NoContent();
-}
 }
