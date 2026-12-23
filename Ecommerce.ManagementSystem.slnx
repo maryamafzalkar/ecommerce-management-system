@@ -1,9 +1,17 @@
 <Solution>
-  <Folder Name="/ecommerce.api/">
-    <Project Path="ecommerce.api/Ecommerce.Api.csproj" />
+  <Folder Name="/Ecommerce.Api/">
+    <Project Path="Ecommerce.Api/Ecommerce.Api.csproj" />
   </Folder>
-  <Project Path="Ecommerce.Api.Tests/Ecommerce.Api.Tests.csproj" />
-  <Project Path="Ecommerce.Application/Ecommerce.Application.csproj" />
-  <Project Path="Ecommerce.Domain/Ecommerce.Domain.csproj" />
-  <Project Path="Ecommerce.Infrastructure/Ecommerce.Infrastructure.csproj" />
+  <Folder Name="/Ecommerce.Api.Tests/">
+    <Project Path="Ecommerce.Api.Tests/Ecommerce.Api.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Ecommerce.Application/">
+    <Project Path="Ecommerce.Application/Ecommerce.Application.csproj" />
+  </Folder>
+  <Folder Name="/Ecommerce.Domain/">
+    <Project Path="Ecommerce.Domain/Ecommerce.Domain.csproj" />
+  </Folder>
+  <Folder Name="/Ecommerce.Infrastructure/">
+    <Project Path="Ecommerce.Infrastructure/Ecommerce.Infrastructure.csproj" />
+  </Folder>
 </Solution>
