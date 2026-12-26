@@ -38,8 +38,10 @@ public class ProductsApiTests : IDisposable
                         {
                             ["Jwt:Key"] =
                                 "Testing-Only-JWT-Key-12345678901234567890",
-                            ["AdminSeed:Username"] = "ci-test-admin",
-                            ["AdminSeed:Password"] =
+                                ["Jwt:Issuer"] = "Ecommerce.Test",
+                                ["Jwt:Audience"] = "Ecommerce.Test.Client",
+                                ["AdminSeed:Username"] = "ci-test-admin",
+                                ["AdminSeed:Password"] =
                                 "Testing-Only-Admin-Password-123!"
                         });
                 });
