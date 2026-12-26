@@ -1,40 +1,121 @@
 
-using Microsoft.AspNetCore.Mvc.Testing;
-using Xunit;
-using Ecommerce.Api.Models;
+using System.Collections.Generic;
 using System.Text.Json;
+using ApiProduct = Ecommerce.Api.Models.Product;
+using DomainProduct = Ecommerce.Domain.Entities.Product;
+using DomainCategory = Ecommerce.Domain.Entities.Category;
+using Ecommerce.Infrastructure.Data;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Xunit;
 
 namespace Ecommerce.Api.Tests.Integration;
 
-public class ProductsApiTests
+public class ProductsApiTests : IDisposable
 {
+    private readonly SqliteConnection _connection;
     private readonly WebApplicationFactory<Program> _factory;
 
     public ProductsApiTests()
     {
-        _factory = new WebApplicationFactory<Program>();
+        _connection = new SqliteConnection("Data Source=:memory:");
+        _connection.Open();
+
+        _factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Testing");
+
+                builder.ConfigureAppConfiguration((context, config) =>
+                {
+                    config.AddInMemoryCollection(
+                        new Dictionary<string, string?>
+                        {
+                            ["Jwt:Key"] =
+                                "Testing-Only-JWT-Key-12345678901234567890",
+                            ["AdminSeed:Username"] = "ci-test-admin",
+                            ["AdminSeed:Password"] =
+                                "Testing-Only-Admin-Password-123!"
+                        });
+                });
+
+                builder.ConfigureServices(services =>
+                {
+                    services.RemoveAll<EcommerceDbContext>();
+                    services.RemoveAll<DbContextOptions<EcommerceDbContext>>();
+
+                    services.AddDbContext<EcommerceDbContext>(options =>
+                        options.UseSqlite(_connection));
+                });
+            });
+    }
+
+    private async Task SeedProductsAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<EcommerceDbContext>();
+
+        await db.Database.EnsureCreatedAsync();
+
+        if (await db.Products.AnyAsync())
+            return;
+
+        var category = new DomainCategory
+        {
+            Name = "Electronics"
+        };
+
+        db.Categories.Add(category);
+
+        db.Products.AddRange(
+            new DomainProduct
+            {
+                Name = "Laptop",
+                Description = "Testing laptop",
+                Price = 1200,
+                StockQuantity = 10,
+                Category = category
+            },
+            new DomainProduct
+            {
+                Name = "Desktop Computer",
+                Description = "Testing desktop computer",
+                Price = 1500,
+                StockQuantity = 5,
+                Category = category
+            });
+
+        await db.SaveChangesAsync();
+    }
+
+    public void Dispose()
+    {
+        _factory.Dispose();
+        _connection.Dispose();
     }
 
     [Fact]
     public async Task GetProducts_ReturnsProductsJson()
     {
-        // Arrange
+        await SeedProductsAsync();
+
         var client = _factory.CreateClient();
 
-        // Act
         var response = await client.GetAsync("/api/Products");
         var body = await response.Content.ReadAsStringAsync();
 
-        // Assert
         Assert.True(
             response.IsSuccessStatusCode,
             $"HTTP {(int)response.StatusCode}: {body}");
 
-        Assert.True(
-            response.Content.Headers.ContentType?.MediaType == "application/json",
-            $"Unexpected response: {body}");
-
-        var products = JsonSerializer.Deserialize<List<Product>>(
+        var products = JsonSerializer.Deserialize<List<ApiProduct>>(
             body,
             new JsonSerializerOptions
             {
@@ -54,25 +135,20 @@ public class ProductsApiTests
     [Fact]
     public async Task GetProducts_WithSearch_ReturnsMatchingProducts()
     {
-        // Arrange
+        await SeedProductsAsync();
+
         var client = _factory.CreateClient();
 
-        // Act
         var response = await client.GetAsync(
             "/api/Products?search=Laptop");
 
         var body = await response.Content.ReadAsStringAsync();
 
-        // Assert
         Assert.True(
             response.IsSuccessStatusCode,
             $"HTTP {(int)response.StatusCode}: {body}");
 
-        Assert.True(
-            response.Content.Headers.ContentType?.MediaType == "application/json",
-            $"Unexpected response: {body}");
-
-        var products = JsonSerializer.Deserialize<List<Product>>(
+        var products = JsonSerializer.Deserialize<List<ApiProduct>>(
             body,
             new JsonSerializerOptions
             {

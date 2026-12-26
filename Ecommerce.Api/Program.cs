@@ -161,11 +161,19 @@ builder.Services.AddSwaggerGen(options =>
 // 8. DATABASE - POSTGRESQL
 // =====================================
 
-builder.Services.AddDbContext<EcommerceDbContext>(options =>
-    options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        npgsqlOptions =>
-            npgsqlOptions.MigrationsAssembly("Ecommerce.Infrastructure")));
+if (builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddDbContext<EcommerceDbContext>(options =>
+        options.UseSqlite("Data Source=:memory:"));
+}
+else
+{
+    builder.Services.AddDbContext<EcommerceDbContext>(options =>
+        options.UseNpgsql(
+            builder.Configuration.GetConnectionString("DefaultConnection"),
+            npgsqlOptions =>
+                npgsqlOptions.MigrationsAssembly("Ecommerce.Infrastructure")));
+}
 // =====================================
 // 9. OPENAPI
 // =====================================
@@ -204,41 +212,43 @@ if (app.Environment.IsDevelopment())
 // =====================================
 // 13. ADMIN SEED
 // =====================================
-
-var adminSeedSettings = app.Services
-    .GetRequiredService<IOptions<AdminSeedSettings>>()
-    .Value;
-
-using (var scope = app.Services.CreateScope())
+if (!app.Environment.IsEnvironment("Testing"))
 {
-    var context = scope.ServiceProvider
-        .GetRequiredService<EcommerceDbContext>();
+    var adminSeedSettings = app.Services
+        .GetRequiredService<IOptions<AdminSeedSettings>>()
+        .Value;
 
-    var existingUser = await context.Users
-        .FirstOrDefaultAsync(
-            user => user.Username == adminSeedSettings.Username);
-
-    if (existingUser == null)
+    using (var scope = app.Services.CreateScope())
     {
-        var adminUser = new User
+        var context = scope.ServiceProvider
+            .GetRequiredService<EcommerceDbContext>();
+
+        var existingUser = await context.Users
+            .FirstOrDefaultAsync(
+                user => user.Username == adminSeedSettings.Username);
+
+        if (existingUser == null)
         {
-            Username = adminSeedSettings.Username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(
-                adminSeedSettings.Password),
-            Role = "Admin"
-        };
+            var adminUser = new User
+            {
+                Username = adminSeedSettings.Username,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(
+                    adminSeedSettings.Password),
+                Role = "Admin"
+            };
 
-        context.Users.Add(adminUser);
+            context.Users.Add(adminUser);
 
-        await context.SaveChangesAsync();
+            await context.SaveChangesAsync();
+        }
+        else if (existingUser.Role != "Admin")
+        {
+            throw new InvalidOperationException(
+                "Admin seed username is already used by a non-admin account.");
+        }
     }
-    else if (existingUser.Role != "Admin")
-    {
-        throw new InvalidOperationException(
-            "Admin seed username is already used by a non-admin account.");
-    }
-    
 }
+
 
 // =====================================
 // 14. RUN APPLICATION
